@@ -1,0 +1,819 @@
+/*===========================
+    1. GENERAL SETTINGS
+============================*/
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    scroll-behavior: smooth;
+}
+
+body{
+    font-family: 'Poppins', Arial, sans-serif;
+    border-color: #ffffff;
+    color: #123B50;
+    line-height: 1.7;
+}
+
+a {
+    text-decoration: none;
+}
+
+/* ============================
+    2. NAVIGATION BAR
+============================ */
+
+header {
+    width: 100%;
+    background: #ffffff;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+
+.navbar {
+    width: 100%;
+    max-width: 1450px;
+    min-height: 90px;
+    margin: 0 auto;
+    padding: 15px 35px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+
+/*--LOGO--*/
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #25AFA0;
+    flex-shrink: 0;
+}
+
+.logo-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.1;
+}
+
+.logo-text strong {
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.logo-text small {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.logo > i {
+    font-size: 32px;
+}
+
+/*--MENU--*/
+.nav-links {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+
+    list-style: none;
+    padding: 0;
+    margin: 0;
+
+    flex: 1;
+    min-width: 0;
+}
+
+.nav-links li {
+    list-style: none;
+}
+
+.nav-links a {
+    display: inline-block;
+    text-decoration: none;
+    color: #526B78;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: 0.3s;
+}
+
+.nav-links a:hover {
+    color: #25AFA0;
+}
+
+/*--DASHBOARD BUTTON--*/
+.nav-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 200px;
+    min-width: 200px;
+    height: 55px;
+
+    padding: 0 20px;
+
+    background-color: #123B50;
+    color: #ffffff;
+
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+
+    border-radius: 9px;
+    flex-shrink: 0;
+    transition: background-color 0.3s;
+}
+
+.nav-button:hover {
+    background-color: #25AFA0;
+}
+
+
+/* =========================
+    3. HERO SECTION
+=========================== */
+
+.hero {
+    min-height: 570px;
+    padding: 80px 8%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 60px;
+    background: linear-gradient(
+        120deg,
+        #EAF5F5,
+        #F7FBFC
+    );
+}
+
+.hero-content {
+    max-width: 600px;
+}
+
+.hero-label {
+    display: inline-block;
+    color: #25AFA0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin-bottom: 18px;
+}
+
+.hero-content h1 {
+    font-size: clamp(38px, 3.5vw, 48px);
+    line-height: 1.2;
+    color: #123B50;
+    margin-bottom: 22px;
+    max-width: 650px;
+}
+
+.hero-content h1 span {
+    color: #25AFA0;
+}
+
+.hero-content p {
+    color: #647985;
+    font-size: 16px;
+    max-width: 520px;
+    margin-bottom: 30px;
+}
+
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.btn-primary,
+.btn-secondary {
+    display: inline-block;
+    padding: 13px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    transition: 0.3s;
+}
+
+.btn-primary {
+    background-color: #25AFA0;
+    color: white;
+}
+
+.btn-primary:hover {
+    background-color: #168D81;
+    transform: translateY(-3px);
+}
+
+.btn-secondary {
+    border: 2px solid #123B50;
+    color: #123B50;
+}
+
+.btn-secondary:hover {
+    background-color: #123B50;
+    color: white;
+}
+
+/* ===============================
+    4. HERO IMAGE / VISUAL CARD
+=============================== */
+
+.hero-image {
+    width: 420px;
+    min-width: 330px;
+    flex-shrink: 0;
+    background-color: #123B50;
+    color: white;
+    border-radius: 22px;
+    padding: 40px 25px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 20px 40px rgba(18, 59, 80, 0.18);
+}
+
+
+.medical-icon {
+    width: 110px;
+    height: 110px;
+    background-color: #25AFA0;
+    border-radius: 50%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    margin-bottom: 0;
+}
+
+.medical-icon i {
+    font-size: 55px;
+    color: white;
+}
+
+.hero-image h2 {
+    font-size: 23px;
+    line-height: 1.2;
+    margin: 8px 0 4px;
+}
+
+.hero-image h3 {
+    font-size: 20px;
+    line-height: 1.2;
+    margin: 0 0 6px;
+}
+
+.hero-image p {
+    color: #C8DDE2;
+    font-size: 14px;
+    margin: 0;
+}
+
+.status {
+    margin-top: 25px;
+    background-color: rgba(255, 255, 255, 0.1);
+    padding: 10px 18px;
+    border-radius: 30px;
+    font-size: 12px;
+}
+
+.status i {
+    color: #25AFA0;
+    font-size: 9px;
+    margin-right: 6px;
+}
+
+/* =========================
+    5. SECTION HEADING 
+========================== */
+
+.section-heading {
+    max-width: 750px;
+    margin: auto;
+    text-align: center;
+}
+
+.section-heading span,
+.system-content span,
+.contact span {
+    color: #25AFA0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.section-heading h2 {
+    color: #123B50;
+    font-size: 32px;
+    margin: 12px 0;
+}
+
+.section-heading p {
+    color: #647985;
+    font-size: 15px;
+}
+
+/* ==========================
+    6. ABOUT SECTION
+============================ */
+
+.about {
+    padding: 90px 8%;
+    background-color: white;
+}
+
+/* ============================
+    7. FEATURES SECTION
+========================= */
+
+.features {
+    padding: 85px 8%;
+    background-color: #F4F9FA;
+}
+
+.feature-container {
+    max-width: 1150px;
+    margin: 50px auto 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+}
+
+.feature-card {
+    background-color: white;
+    padding: 35px 25px;
+    border-radius: 15px;
+    text-align: center;
+    border: 1px solid #E5EEEE;
+    transition: 0.3s;
+}
+
+.feature-card:hover {
+    transform: translate(-8px);
+    box-shadow: 0 12px 30px rgba(18, 59, 80, 0.09);
+}
+
+.feature-card i {
+    font-size: 38px;
+    color: #25AFA0;
+    margin-bottom: 20px;
+}
+
+.feature-card h3 {
+    font-size: 19px;
+    color: #123B50;
+    margin-bottom: 12px;
+}
+
+.feature-card p {
+    color: #647985;
+    font-size: 14px;
+}
+
+/* ==============================
+    8. PATIENT & NURSE SYSTEM
+=============================== */
+
+.system-content {
+    padding: 85px 10%;
+    background-color: white;
+    text-align: center;
+}
+
+.system-content {
+    max-width: 750px;
+    margin: auto;
+}
+
+.system-content h2 {
+    font-size: 32px;
+    color: #123B50;
+    margin: 15px 0;
+}
+
+.system-content p {
+    color: #647985;
+    font-size: 15px;
+    margin-bottom: 25px;
+}
+
+.nurse-section {
+    background-color: #EAF5F5;
+}
+
+/* ========================
+    9. CONTACT SECTION
+========================= */
+
+.contact {
+    padding: 80px 8%;
+    text-align: center;
+}
+
+.contact h2 {
+    color: #123B50;
+    font-size: 30px;
+    margin: 12px 0;
+}
+
+.contact p {
+    columns: #647985;
+}
+
+/* ==========================
+    10. FOOTER
+========================== */
+footer {
+    background-color: #123B50;
+    color: white;
+    padding: 35px 20px;
+    text-align: center;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.footer-logo {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 27px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.footer-logo i {
+    color: #25AFA0;
+    font-size: 32px;
+    margin-bottom: 0;
+}
+
+.footer-logo .logo-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.1;
+}
+
+.footer-logo .logo-text strong {
+    color: white;
+    font-size: 27px;
+}
+
+.footer-logo .logo-text small {
+    color: white;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+}
+
+footer p {
+    color: #C8DDE2;
+    font-size: 13px;
+    text-align: center;
+}
+
+.copyright {
+    margin-top: 10px;
+    font-size: 12px;
+}
+
+
+/* =========================
+    11. RESPONSIVE DESIGN 
+========================== */
+
+
+/* TABLET RESPONSIVE */
+@media (max-width: 1100px) {
+
+    .navbar {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 15px;
+    }
+
+    .nav-links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px 18px;
+    }
+
+    .hero {
+        padding: 65px 5%;
+        gap: 35px;
+    }
+
+    .hero-image {
+        width: 350px;
+    }
+}
+
+
+/* MOBILE RESPONSIVE */
+@media (max-width: 768px) {
+    .navbar {
+        flex-direction: column;
+        padding: 18px 15px;
+        gap: 15px;
+    }
+
+    .nav-links {
+        gap: 12px 18px;
+    }
+
+    .nav-links a {
+        font-size: 13px;
+    }
+
+    .hero {
+        flex-direction: column;
+        text-align: center;
+        padding: 60px 7%;
+    }
+
+    .hero-content p {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .hero-buttons {
+        justify-content: center;
+    }
+
+    .hero-image {
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .feature-container {
+        grid-template-columns: 1fr;
+    }
+
+    .section-heading h2,
+    .system-content h2,
+    .contact h2 {
+        font-size: 26px;
+    }
+}
+
+
+/* ==============================
+    PATIENT SYSTEM FEATURES
+============================== */
+
+.system-features {
+    max-width: 1000px;
+    margin: 40px auto 0;
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.system-feature-card {
+    background-color: transparent;
+    padding: 20px 12px;
+    border: none;
+    text-align: center;
+    transition: 0.3s;
+}
+
+.system-feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: none;
+}
+
+.system-feature-card i {
+    font-size: 30px;
+    color: #25AFA0;
+    margin-bottom: 15px;
+}
+
+.system-feature-card h3 {
+    font-size: 17px;
+    color: #123B50;
+    margin-bottom: 8px;
+}
+
+.system-feature-card p {
+    color: #647985;
+    font-size: 13px;
+}
+
+.development-status {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 18px;
+
+    background-color: #FFF4D9;
+    color: #936A16;
+
+    border-radius: 25px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+
+@media (max-width: 480px) {
+
+    .nav-links {
+        gap: 10px 14px;
+    }
+
+    .nav-button {
+        width: 100%;
+        text-align: center;
+    }
+
+    .hero-content h1 {
+        font-size: 35px;
+    }
+    .hero-image {
+        min-height: 290px;
+    }
+
+    .about,
+    .features,
+    .system-section {
+        padding: 60px 6%;
+    }
+}
+
+/* =================================
+   TYPOGRAPHY IMPROVEMENT
+================================= */
+
+h1, h2, h3, h4 {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.8px;
+}
+
+p {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 400;
+    line-height: 1.8;
+}
+
+.nav-links a,
+.nav-button,
+.btn-primary,
+.btn-secondary {
+    font-family: 'Poppins', sans-serif;
+    text-transform: none;
+}
+
+
+/* ==============================
+     HOW IT WORKS SECTION
+============================== */
+
+.how-it-works {
+    padding: 85px 8%;
+    background-color: #F4F9FA;
+}
+
+.workflow-container {
+    max-width: 950px;
+    margin: 45px auto 0;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.workflow-card {
+    width: 100%;
+    background-color: #E1F2F0;
+    border-radius: 16px;
+    padding: 25px 20px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+
+    transition: 0.3s;
+}
+
+.workflow-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(18, 59, 80, 0.08);
+}
+
+.workflow-icon {
+    width: 45px;
+    height: 45px;
+    margin-bottom: 10px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #25AFA0;
+    font-size: 25px;
+}
+
+.workflow-card h3 {
+    color: #123B50;
+    font-size: 18px;
+    margin-bottom: 5px;
+}
+
+.workflow-card p {
+    color: #647985;
+    font-size: 14px;
+    max-width: 600px;
+}
+
+.workflow-arrow {
+    color: #25AFA0;
+    font-size: 22px;
+    padding: 2px 0;
+}
+
+@media (max-width: 768px) {
+
+    .how-it-works {
+        padding: 60px 6%;
+    }
+
+    .workflow-card {
+        padding: 22px 15px;
+    }
+
+    .workflow-card h3 {
+        font-size: 16px;
+    }
+
+    .workflow-card p {
+        font-size: 13px;
+    }
+}
+
+/* PATIENT SYSTEM - RESPONSIVE FEATURES */
+
+.system-content {
+    max-width: 1100px;
+    margin: auto;
+}
+
+.system-features {
+    width: 100%;
+    max-width: 950px;
+    margin: 40px auto 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 35px;
+}
+
+.system-feature-card {
+    min-width: 0;
+    padding: 20px 15px;
+    background: transparent;
+    border: none;
+    text-align: center;
+}
+
+/* Tablet and smaller screens */
+@media (max-width: 768px) {
+    .system-features {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+}
+
+/* Small mobile screens */
+@media (max-width: 480px) {
+    .system-features {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .system-feature-card {
+        padding: 15px;
+    }
+}

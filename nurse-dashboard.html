@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iCare | Nurse Dashboard</title>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="dashboard.css">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <a href="index.html" class="logo">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span class="logo-text">
+                <strong>iCare</strong>
+                <small>NURSE STATION</small>
+            </span>
+        </a>
+
+        <nav>
+            <a href="#overview" class="active">
+                <i class="fa-solid fa-table-columns"></i>
+                Overview
+            </a>
+            <a href="#patient-management">
+                <i class="fa-solid fa-users"></i>
+                Patient Management
+            </a>
+            <a href="#emergency-alerts">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                Emergency Alerts
+            </a>
+            <a href="#request-history">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                Request History
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <a href="index.html" class="back-home">
+                <i class="fa-solid fa-house"></i>
+                Back to Homepage
+            </a>
+            <a href="#">
+                <i class="fa-solid fa-gear"></i>
+                Settings
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Header -->
+        <header class="topbar">
+            <div>
+                <h1>Dashboard</h1>
+                <p>Welcome to iCare Nurse Management System</p>
+            </div>
+            <div class="nurse-profile">
+                <i class="fa-solid fa-user-nurse"></i>
+                <div>
+                    <strong>Nurse Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Overview -->
+        <section class="overview" id="overview">
+            <div class="stat-card">
+                <div class="stat-icon blue">
+                    <i class="fa-solid fa-bed"></i>
+                </div>
+                <div>
+                    <p>Total Patients</p>
+                    <h2 id="totalPatient">0</h2>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon orange">
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <div>
+                    <p>Active Calls</p>
+                    <h2 id="activeCalls">0</h2>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon red">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <p>Emergency</p>
+                    <h2 id="emergencyCalls">0</h2>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon green">
+                    <i class="fa-solid fa-check-circle"></i>
+                </div>
+                <div>
+                    <p>Resolved Calls</p>
+                    <h2 id="resolvedCalls">0</h2>
+                </div>
+            </div>
+        </section>
+
+        <!-- Patient Request Analysis -->
+        <section class="content-section" id="request-analysis">
+            <div class="section-header">
+                <div>
+                    <h2>Patient Request Analysis</h2>
+                    <p>Analysis based on actual patient request records</p>
+                </div>
+                <button class="primary-btn" onclick="resetAnalysis()" style="background:#ef4444;">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    Reset Analysis
+                </button>
+            </div>
+
+            <div class="analysis-container">
+                <div class="chart-card">
+                    <h3>Patient Request Distribution</h3>
+                    <p>Number of requests by category</p>
+                    <div class="chart-wrapper">
+                        <canvas id="requestTypeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Request Status Analysis</h3>
+                    <p>Comparison of pending and resolved requests</p>
+                    <div class="chart-wrapper">
+                        <canvas id="requestStatusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Patient Management -->
+        <section class="content-section" id="patient-management">
+            <div class="section-header">
+                <div>
+                    <h2>Patient List</h2>
+                    <p>Registered patients in the system</p>
+                </div>
+                <button class="primary-btn" onclick="showPatientForm()">
+                    <i class="fa-solid fa-plus"></i>
+                    Add Patient
+                </button>
+            </div>
+
+            <div class="patient-tools">
+                <input type="text"
+                       id="searchPatient"
+                       placeholder="Search patient name or room...">
+
+                <button class="primary-btn" onclick="importExcel()">
+                    <i class="fa-solid fa-file-import"></i>
+                    Import Excel
+                </button>
+
+                <button class="primary-btn" onclick="exportExcel()">
+                    <i class="fa-solid fa-file-export"></i>
+                    Export Excel
+                </button>
+
+                <input type="file"
+                       id="excelFile"
+                       accept=".xlsx,.xls"
+                       hidden>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient Name</th>
+                            <th>Room Number</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="patientlist"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Emergency Alerts -->
+        <section class="content-section" id="emergency-alerts">
+            <div class="section-header">
+                <div>
+                    <h2>Emergency Alerts</h2>
+                    <p>Monitor urgent patient requests</p>
+                </div>
+            </div>
+            <div id="emergencyList"></div>
+        </section>
+
+        <!-- Request History -->
+        <section class="content-section" id="request-history">
+            <div class="section-header">
+                <div>
+                    <h2>Request History</h2>
+                    <p>Review previous patient requests and their status</p>
+                </div>
+                <button class="primary-btn" onclick="showCallForm()">
+                    <i class="fa-solid fa-plus"></i>
+                    Simulate Call
+                </button>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient Name</th>
+                            <th>Room</th>
+                            <th>Request Type</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="callTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Excel Library -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- JavaScript -->
+    <script src="script.js"></script>
+
+</body>
+</html>
