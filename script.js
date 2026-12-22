@@ -738,7 +738,7 @@ function renderRoomOverview() {
               ].join("");
 
         return `
-        <div onclick="setActiveRoom('${room}')"
+        <div class="room-card" onclick="setActiveRoom('${room}')"
              title="Click to focus Room ${room}"
              style="cursor:pointer;border:2px solid ${borderColor};background:${bg};border-radius:14px;padding:14px 16px;${selected ? "box-shadow:0 0 0 3px rgba(124,58,237,0.18);" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;">
