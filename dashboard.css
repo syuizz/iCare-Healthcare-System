@@ -424,3 +424,333 @@ td {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* =========================================
+   iCare MOBILE RESPONSIVE IMPROVEMENTS
+   Desktop layout remains unchanged
+========================================= */
+
+/* Prevent horizontal overflow */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.main-content,
+.content-section,
+.chart-card {
+    min-width: 0;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+    .main-content {
+        padding: 25px;
+    }
+
+    .overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .analysis-container {
+        grid-template-columns: 1fr;
+    }
+
+    .topbar {
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+
+    body {
+        display: block;
+        width: 100%;
+    }
+
+    /* Sidebar becomes horizontal navigation */
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        min-height: auto;
+        padding: 12px 15px;
+        border-right: none;
+        border-bottom: 1px solid #e8edf4;
+        z-index: 100;
+    }
+
+    .sidebar .logo {
+        margin-bottom: 12px;
+    }
+
+    .sidebar .logo > i {
+        font-size: 25px;
+    }
+
+    .sidebar .logo-text {
+        display: flex;
+    }
+
+    .sidebar .logo-text strong {
+        font-size: 22px;
+    }
+
+    .sidebar nav {
+        flex-direction: row;
+        gap: 7px;
+        overflow-x: auto;
+        padding-bottom: 5px;
+        scrollbar-width: thin;
+    }
+
+    .sidebar nav a {
+        flex: 0 0 auto;
+        width: auto;
+        white-space: nowrap;
+        justify-content: center;
+        padding: 10px;
+        font-size: 11px;
+        gap: 6px;
+    }
+
+    .sidebar nav a i {
+        font-size: 13px;
+    }
+
+    .sidebar-bottom {
+        position: static;
+        display: flex;
+        flex-direction: row;
+        padding-top: 10px;
+        margin-top: 5px;
+        border-top: 1px solid #e8edf4;
+    }
+
+    .sidebar-bottom a {
+        padding: 8px;
+        font-size: 11px;
+    }
+
+    /* Main content */
+    .main-content {
+        margin-left: 0;
+        width: 100%;
+        padding: 16px;
+    }
+
+    /* Header */
+    .topbar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+
+    .topbar h1 {
+        font-size: 23px;
+    }
+
+    .topbar p {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .nurse-profile {
+        padding: 10px;
+        background: #ffffff;
+        border-radius: 12px;
+    }
+
+    /* Dynamic ESP32 controls */
+    .topbar > div {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #esp32StatusPill {
+        width: 100%;
+        justify-content: flex-start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #esp32RoomSelect {
+        max-width: 145px;
+    }
+
+    #quickResolvePill,
+    #resolveAllPill,
+    #voiceAlertPill {
+        flex: 1 1 135px;
+        justify-content: center;
+        white-space: normal;
+        min-height: 40px;
+        padding: 9px !important;
+        font-size: 11px !important;
+    }
+
+    /* Room cards */
+    #roomOverview {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin: 12px 0 !important;
+    }
+
+    #roomOverview > div {
+        min-width: 0;
+        padding: 12px !important;
+        border-radius: 12px !important;
+    }
+
+    #roomOverview strong {
+        font-size: 14px !important;
+    }
+
+    #roomOverview > div > div:nth-child(2) {
+        font-size: 11px !important;
+        overflow-wrap: anywhere;
+    }
+
+    /* Statistics */
+    .overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+
+    .stat-card {
+        padding: 13px 10px;
+        gap: 9px;
+        min-width: 0;
+    }
+
+    .stat-icon {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        font-size: 15px;
+    }
+
+    .stat-card p {
+        font-size: 10px;
+        margin-bottom: 5px;
+    }
+
+    .stat-card h2 {
+        font-size: 21px;
+    }
+
+    /* Content sections */
+    .content-section {
+        padding: 15px;
+        margin-bottom: 16px;
+    }
+
+    .section-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .section-header h2 {
+        font-size: 17px;
+    }
+
+    .section-header p {
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .primary-btn {
+        padding: 10px 12px;
+        font-size: 11px;
+    }
+
+    /* Patient cards */
+    .patient-list {
+        grid-template-columns: 1fr;
+    }
+
+    /* Tables */
+    .table-container {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+        min-width: 520px;
+    }
+
+    th, td {
+        padding: 12px 10px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    /* Analysis charts */
+    .analysis-container {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .chart-card {
+        padding: 15px;
+    }
+
+    .chart-card h3 {
+        font-size: 14px;
+    }
+
+    .chart-wrapper {
+        height: 230px;
+    }
+
+    /* Emergency alert */
+    #emergencyList .stat-card {
+        align-items: flex-start;
+    }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+
+    .main-content {
+        padding: 11px;
+    }
+
+    #roomOverview {
+        grid-template-columns: 1fr !important;
+    }
+
+    .overview {
+        gap: 8px;
+    }
+
+    .stat-card {
+        padding: 10px 7px;
+        gap: 6px;
+    }
+
+    .stat-icon {
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        font-size: 13px;
+    }
+
+    .stat-card p {
+        font-size: 9px;
+    }
+
+    .stat-card h2 {
+        font-size: 19px;
+    }
+}
