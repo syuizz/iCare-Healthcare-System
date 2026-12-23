@@ -1,10 +1,15 @@
 //======================================
 // iCare Nurse Dashboard
-// JavaScript + LocalStorage + Excel + ESP32 Auto-Connect WebSocket + Voice TTS
+// Cloud-Synced (Any Network: Phone + Laptop) + LocalStorage + Excel + ESP32 WebSocket + Voice TTS + QR Status View
 // Rooms 101-103 | Per-room voice | Room status | Multi-Resolve Alternatives
 // (Patient Name & Room Number only — no Patient ID or Ward)
 //======================================
 
+// 1. CLOUD SYNC (Works on ANY network — phone & laptop share the same data)
+const FIREBASE_DB_URL = "https://icare-86db0-default-rtdb.asia-southeast1.firebasedatabase.app";
+const CLOUD_POLL_MS = 2000;
+
+// 2. LOCAL ESP32-S3 WEBSOCKET (Works when browser is on the same Wi-Fi/AP as ESP32-S3)
 const DEFAULT_ESP32_IP = "10.165.245.40"; // Replace .40 with the IP printed by ESP32 Serial Monitor
 const ESP32_WS_PORT = 81;
 const ESP32_MDNS_HOST = "icare.local";    // Optional: works if ESP32 uses MDNS.begin("icare")
@@ -13,6 +18,11 @@ const WS_CONNECT_TIMEOUT_MS = 3500;
 const WS_RECONNECT_BASE_MS = 2000;
 const WS_RECONNECT_MAX_MS = 10000;
 const WS_PING_INTERVAL_MS = 15000;
+
+// Detect if opened via QR Code (read-only live status page for anyone who scans)
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const IS_QR_VIEW = URL_PARAMS.get("qr") === "1" || URL_PARAMS.get("view") === "status";
+const QR_ROOM_FILTER = URL_PARAMS.get("room") ? String(URL_PARAMS.get("room")).trim() : "";
 
 let esp32Ip = localStorage.getItem("iCareESP32IP") || DEFAULT_ESP32_IP;
 let voiceEnabled = localStorage.getItem("iCareVoiceEnabled") !== "false";
@@ -26,6 +36,10 @@ let reconnectAttempts = 0;
 let candidateIndex = 0;
 let isManualReconnect = false;
 let pendingEspQueue = [];
+
+let cloudSyncTimer = null;
+let cloudOnline = false;
+let lastCloudHash = "";
 
 // ======================================
 // ROOMS 101 - 103 (same as Patient + Nurse ESP32 sketches)
@@ -64,10 +78,345 @@ let calls = JSON.parse(localStorage.getItem("iCareCalls")) || [];
 let requestTypeChart = null;
 let requestStatusChart = null;
 
-// Save Data
-function saveData() {
+// Save Data (LocalStorage + Cloud Sync)
+function saveData(pushToCloud = true) {
     localStorage.setItem("iCarePatients", JSON.stringify(patients));
     localStorage.setItem("iCareCalls", JSON.stringify(calls));
+    if (pushToCloud && !IS_QR_VIEW) {
+        pushCloudState();
+    }
+}
+
+// ======================================
+// CLOUD SYNC ENGINE (ANY NETWORK: PHONE + LAPTOP)
+// ======================================
+function isCloudConfigured() {
+    return /^https?:\/\/.+/i.test(FIREBASE_DB_URL.trim());
+}
+
+function getCloudUrl() {
+    return FIREBASE_DB_URL.trim().replace(/\/+$/, "") + "/icare.json";
+}
+
+function computeStateHash(p, c) {
+    try {
+        return JSON.stringify({ patients: p || [], calls: c || [] });
+    } catch (e) {
+        return "";
+    }
+}
+
+async function pushCloudState() {
+    if (!isCloudConfigured() || IS_QR_VIEW) return;
+    try {
+        const payload = {
+            patients: patients,
+            calls: calls,
+            activeRoom: activeEspRoom,
+            updatedAt: Date.now()
+        };
+        const res = await fetch(getCloudUrl(), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            lastCloudHash = computeStateHash(patients, calls);
+            setCloudBadgeState("connected", "Cloud: Synced");
+        } else {
+            setCloudBadgeState("disconnected", "Cloud: Error");
+        }
+    } catch (err) {
+        setCloudBadgeState("disconnected", "Cloud: Offline");
+    }
+}
+
+async function pullCloudState() {
+    if (!isCloudConfigured()) {
+        setCloudBadgeState("disabled", "Cloud: Local Only");
+        return;
+    }
+    try {
+        const res = await fetch(getCloudUrl(), { cache: "no-store" });
+        if (!res.ok) {
+            setCloudBadgeState("disconnected", "Cloud: Error");
+            if (IS_QR_VIEW) renderQRStatusView("Cloud connection error. Please retry.");
+            return;
+        }
+        const data = await res.json();
+        setCloudBadgeState("connected", "Cloud: Synced");
+
+        if (!data) {
+            // Initialize cloud with current local data on first run (nurse dashboard only)
+            if (!IS_QR_VIEW && (patients.length > 0 || calls.length > 0)) {
+                pushCloudState();
+            }
+            if (IS_QR_VIEW) renderQRStatusView();
+            return;
+        }
+
+        const remotePatients = Array.isArray(data.patients) ? data.patients : [];
+        const remoteCalls = Array.isArray(data.calls) ? data.calls : [];
+        const remoteHash = computeStateHash(remotePatients, remoteCalls);
+
+        if (remoteHash !== lastCloudHash) {
+            // Detect newly added pending calls so other devices can announce them
+            const prevPendingKeys = new Set(
+                calls.filter(c => c.status === "Pending").map(c => `${c.room}|${c.type}|${c.time}`)
+            );
+            const isFirstPull = !cloudOnline;
+
+            patients = remotePatients;
+            calls = remoteCalls;
+            if (data.activeRoom && isValidRoom(data.activeRoom)) {
+                activeEspRoom = String(data.activeRoom);
+                localStorage.setItem("iCareActiveEspRoom", activeEspRoom);
+            }
+            lastCloudHash = remoteHash;
+            saveData(false);
+
+            if (IS_QR_VIEW) {
+                renderQRStatusView();
+            } else {
+                refreshDashboard();
+
+                if (!isFirstPull) {
+                    calls.forEach(c => {
+                        const key = `${c.room}|${c.type}|${c.time}`;
+                        if (c.status === "Pending" && !prevPendingKeys.has(key)) {
+                            speakDashboardAlert(c);
+                        }
+                    });
+                }
+            }
+        } else if (IS_QR_VIEW && !cloudOnline) {
+            renderQRStatusView();
+        }
+        cloudOnline = true;
+    } catch (err) {
+        setCloudBadgeState("disconnected", "Cloud: Offline");
+        if (IS_QR_VIEW) renderQRStatusView("Offline — waiting for internet connection...");
+    }
+}
+
+function startCloudSync() {
+    if (cloudSyncTimer) clearInterval(cloudSyncTimer);
+    if (!isCloudConfigured()) {
+        setCloudBadgeState("disabled", "Cloud: Local Only");
+        return;
+    }
+    setCloudBadgeState("connecting", "Cloud: Syncing...");
+    pullCloudState();
+    cloudSyncTimer = setInterval(pullCloudState, CLOUD_POLL_MS);
+}
+
+function setCloudBadgeState(state, text) {
+    const pill = document.getElementById("cloudSyncPill");
+    const label = document.getElementById("cloudSyncText");
+    if (!pill || !label) return;
+    label.textContent = text;
+
+    if (state === "connected") {
+        pill.style.background = "#f0fdf4";
+        pill.style.borderColor = "#86efac";
+        pill.style.color = "#15803d";
+    } else if (state === "connecting") {
+        pill.style.background = "#fffbeb";
+        pill.style.borderColor = "#fde68a";
+        pill.style.color = "#b45309";
+    } else if (state === "disabled") {
+        pill.style.background = "#f1f5f9";
+        pill.style.borderColor = "#cbd5e1";
+        pill.style.color = "#475569";
+    } else {
+        pill.style.background = "#fef2f2";
+        pill.style.borderColor = "#fecaca";
+        pill.style.color = "#b91c1c";
+    }
+}
+
+// ======================================
+// QR CODE GENERATOR & PUBLIC READ-ONLY STATUS VIEW
+// ======================================
+function buildQrStatusUrl(room = "") {
+    const url = new URL(window.location.href);
+    url.search = "";
+    url.hash = "";
+    url.searchParams.set("qr", "1");
+    if (room && isValidRoom(room)) {
+        url.searchParams.set("room", String(room).trim());
+    }
+    return url.toString();
+}
+
+function openQRModal(room = "") {
+    const existing = document.getElementById("icareQrModal");
+    if (existing) existing.remove();
+
+    const targetRoom = room && isValidRoom(room) ? String(room).trim() : "";
+    const qrUrl = buildQrStatusUrl(targetRoom);
+    const titleText = targetRoom ? `Room ${targetRoom} Live Status QR` : "All Rooms Live Status QR";
+
+    const modal = document.createElement("div");
+    modal.id = "icareQrModal";
+    modal.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "background:rgba(15,23,42,0.55)",
+        "display:flex",
+        "align-items:center",
+        "justify-content:center",
+        "z-index:9999",
+        "padding:16px"
+    ].join(";");
+
+    modal.innerHTML = `
+        <div style="background:#ffffff;border-radius:16px;padding:24px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 45px rgba(0,0,0,0.25);font-family:system-ui,-apple-system,sans-serif;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:18px;color:#0f172a;">${titleText}</strong>
+                <button type="button" id="closeQrModalBtn" style="border:none;background:#f1f5f9;color:#334155;width:32px;height:32px;border-radius:999px;cursor:pointer;font-weight:700;">✕</button>
+            </div>
+            <p style="font-size:13px;color:#64748b;margin:0 0 14px;">
+                Anyone who scans this QR code can view live patient status (read-only) on any network.
+            </p>
+            <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+                <button type="button" class="qr-room-tab" data-room="" style="padding:5px 10px;border-radius:999px;border:1px solid #cbd5e1;background:${!targetRoom ? "#2563eb" : "#f8fafc"};color:${!targetRoom ? "#ffffff" : "#334155"};font-size:12px;font-weight:600;cursor:pointer;">All Rooms</button>
+                ${ROOMS.map(r => `
+                    <button type="button" class="qr-room-tab" data-room="${r}" style="padding:5px 10px;border-radius:999px;border:1px solid #cbd5e1;background:${targetRoom === r ? "#2563eb" : "#f8fafc"};color:${targetRoom === r ? "#ffffff" : "#334155"};font-size:12px;font-weight:600;cursor:pointer;">Room ${r}</button>
+                `).join("")}
+            </div>
+            <div id="icareQrCanvasBox" style="display:flex;justify-content:center;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:14px;"></div>
+            <div style="font-size:11px;color:#475569;word-break:break-all;background:#f1f5f9;padding:8px 10px;border-radius:8px;margin-bottom:14px;">
+                ${qrUrl}
+            </div>
+            <div style="display:flex;gap:8px;justify-content:center;">
+                <button type="button" id="copyQrLinkBtn" style="padding:8px 14px;border-radius:8px;border:none;background:#2563eb;color:#ffffff;font-weight:600;font-size:13px;cursor:pointer;">
+                    Copy Link
+                </button>
+                <a href="${qrUrl}" target="_blank" rel="noopener" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;text-decoration:none;">
+                    Open View
+                </a>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const qrBox = document.getElementById("icareQrCanvasBox");
+    if (typeof QRCode !== "undefined" && qrBox) {
+        new QRCode(qrBox, {
+            text: qrUrl,
+            width: 200,
+            height: 200,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    } else if (qrBox) {
+        const img = document.createElement("img");
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrUrl)}`;
+        img.alt = "Patient Status QR Code";
+        img.width = 200;
+        img.height = 200;
+        qrBox.appendChild(img);
+    }
+
+    document.getElementById("closeQrModalBtn").addEventListener("click", () => modal.remove());
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.remove();
+    });
+    document.getElementById("copyQrLinkBtn").addEventListener("click", () => {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(qrUrl).then(() => alert("QR Status link copied!"));
+        } else {
+            prompt("Copy this link:", qrUrl);
+        }
+    });
+    modal.querySelectorAll(".qr-room-tab").forEach(btn => {
+        btn.addEventListener("click", () => openQRModal(btn.getAttribute("data-room")));
+    });
+}
+
+function renderQRStatusView(statusMessage = "") {
+    const roomsToShow = (QR_ROOM_FILTER && isValidRoom(QR_ROOM_FILTER)) ? [QR_ROOM_FILTER] : ROOMS;
+    const nowText = new Date().toLocaleTimeString();
+
+    const cardsHtml = roomsToShow.map(room => {
+        const patient = patients.find(p => String(p.room).trim() === room);
+        const pending = calls.filter(c => c.status === "Pending" && String(c.room) === room);
+        const recent = calls.filter(c => String(c.room) === room).slice(0, 5);
+
+        const hasEmergency = pending.some(c => c.type === "Emergency");
+        const hasPending = pending.length > 0;
+
+        let borderColor = "#86efac";
+        let bg = "#f0fdf4";
+        let statusLabel = "All Clear";
+        let statusColor = "#15803d";
+
+        if (hasEmergency) {
+            borderColor = "#ef4444";
+            bg = "#fef2f2";
+            statusLabel = "Emergency Alert";
+            statusColor = "#b91c1c";
+        } else if (hasPending) {
+            borderColor = "#f59e0b";
+            bg = "#fffbeb";
+            statusLabel = "Assistance Requested";
+            statusColor = "#b45309";
+        }
+
+        const pendingTags = pending.length === 0
+            ? `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:13px;font-weight:700;">No Active Calls</span>`
+            : pending.map(c => {
+                const cBg = c.type === "Emergency" ? "#fee2e2" : (c.type === "Toilet Assistance" ? "#fef3c7" : "#dbeafe");
+                const cColor = c.type === "Emergency" ? "#b91c1c" : (c.type === "Toilet Assistance" ? "#b45309" : "#1d4ed8");
+                return `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:${cBg};color:${cColor};font-size:13px;font-weight:700;margin:2px 4px 2px 0;">${c.type}</span>`;
+            }).join("");
+
+        const recentHtml = recent.length === 0
+            ? `<p style="margin:6px 0 0;font-size:13px;color:#64748b;">No recent requests.</p>`
+            : `<ul style="margin:8px 0 0;padding-left:18px;font-size:13px;color:#334155;">
+                ${recent.map(r => `<li style="margin-bottom:4px;"><strong>${r.type}</strong> — ${r.status} <span style="color:#64748b;">(${r.time})</span></li>`).join("")}
+               </ul>`;
+
+        return `
+            <div style="background:${bg};border:2px solid ${borderColor};border-radius:16px;padding:20px;margin-bottom:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <h2 style="margin:0;font-size:22px;color:#0f172a;">Room ${room}</h2>
+                    <span style="font-size:13px;font-weight:700;color:${statusColor};">${statusLabel}</span>
+                </div>
+                <p style="margin:6px 0 12px;font-size:15px;color:#334155;">
+                    Patient: <strong>${patient ? patient.name : "No patient registered"}</strong>
+                </p>
+                <div style="margin-bottom:12px;">${pendingTags}</div>
+                <div style="border-top:1px solid rgba(15,23,42,0.08);padding-top:10px;">
+                    <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:#475569;">Recent Activity</strong>
+                    ${recentHtml}
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    document.body.style.cssText = "margin:0;background:#f8fafc;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;";
+    document.body.innerHTML = `
+        <div style="max-width:600px;margin:0 auto;padding:20px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+                <div>
+                    <h1 style="margin:0;font-size:22px;color:#0f172a;">iCare Live Patient Status</h1>
+                    <p style="margin:4px 0 0;font-size:13px;color:#64748b;">Read-only view • Auto-updates every 2s • Last checked: ${nowText}</p>
+                </div>
+                <button type="button" id="cloudSyncPill" style="padding:6px 12px;border-radius:999px;border:1px solid #86efac;background:#f0fdf4;color:#15803d;font-size:12px;font-weight:600;cursor:pointer;">
+                    <span id="cloudSyncText">Cloud: Synced</span>
+                </button>
+            </div>
+            ${statusMessage ? `<div style="padding:10px 14px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:13px;margin-bottom:14px;">${statusMessage}</div>` : ""}
+            ${cardsHtml}
+        </div>
+    `;
+
+    const pill = document.getElementById("cloudSyncPill");
+    if (pill) pill.addEventListener("click", pullCloudState);
 }
 
 // ======================================
@@ -252,6 +601,7 @@ function scheduleReconnect(tryNextCandidate = false) {
 }
 
 function connectESP32(forceHost = null) {
+    if (IS_QR_VIEW) return;
     clearEsp32Timers();
 
     if (forceHost) {
@@ -341,16 +691,24 @@ function connectESP32(forceHost = null) {
 }
 
 window.addEventListener("online", () => {
-    if (!esp32Socket || esp32Socket.readyState !== WebSocket.OPEN) {
+    if (!IS_QR_VIEW && (!esp32Socket || esp32Socket.readyState !== WebSocket.OPEN)) {
         reconnectAttempts = 0;
         connectESP32();
+    }
+    if (isCloudConfigured()) {
+        pullCloudState();
     }
 });
 
 document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && (!esp32Socket || esp32Socket.readyState !== WebSocket.OPEN)) {
-        reconnectAttempts = 0;
-        connectESP32();
+    if (!document.hidden) {
+        if (!IS_QR_VIEW && (!esp32Socket || esp32Socket.readyState !== WebSocket.OPEN)) {
+            reconnectAttempts = 0;
+            connectESP32();
+        }
+        if (isCloudConfigured()) {
+            pullCloudState();
+        }
     }
 });
 
@@ -385,6 +743,27 @@ function renderTopbarControls() {
         setActiveRoom(e.target.value);
     });
     roomWrap.appendChild(roomSelect);
+
+    // QR Code Status Share Button
+    const qrPill = document.createElement("button");
+    qrPill.id = "qrStatusPill";
+    qrPill.type = "button";
+    qrPill.title = "Show QR code so anyone can view live patient status (read-only)";
+    qrPill.style.cssText = [
+        "padding: 8px 14px",
+        "border-radius: 999px",
+        "border: 1px solid #cbd5e1",
+        "background: #ffffff",
+        "color: #0f172a",
+        "font-weight: 600",
+        "font-size: 13px",
+        "cursor: pointer",
+        "display: inline-flex",
+        "align-items: center",
+        "gap: 6px"
+    ].join(";");
+    qrPill.innerHTML = `<i class="fa-solid fa-qrcode"></i><span>QR Status</span>`;
+    qrPill.addEventListener("click", () => openQRModal(""));
 
     // Quick Resolve Next Priority Button
     const quickResolvePill = document.createElement("button");
@@ -448,6 +827,33 @@ function renderTopbarControls() {
     ].join(";");
     voicePill.addEventListener("click", toggleVoiceAlerts);
 
+    // Cloud Sync Status Pill
+    const cloudPill = document.createElement("button");
+    cloudPill.id = "cloudSyncPill";
+    cloudPill.type = "button";
+    cloudPill.title = "Click to sync now with Cloud Database";
+    cloudPill.style.cssText = [
+        "padding: 8px 14px",
+        "border-radius: 999px",
+        "border: 1px solid #cbd5e1",
+        "background: #f1f5f9",
+        "color: #475569",
+        "font-weight: 600",
+        "font-size: 13px",
+        "cursor: pointer",
+        "display: inline-flex",
+        "align-items: center",
+        "gap: 6px"
+    ].join(";");
+    cloudPill.innerHTML = `<i class="fa-solid fa-cloud"></i><span id="cloudSyncText">Cloud: Syncing...</span>`;
+    cloudPill.addEventListener("click", () => {
+        if (!isCloudConfigured()) {
+            alert("To sync phone & laptop on any network, paste your Firebase Realtime Database URL into FIREBASE_DB_URL at the top of script.js.");
+        } else {
+            pullCloudState();
+        }
+    });
+
     // ESP32 Connection Status Pill
     const pill = document.createElement("button");
     pill.id = "esp32StatusPill";
@@ -470,9 +876,11 @@ function renderTopbarControls() {
     pill.addEventListener("click", promptChangeESP32IP);
 
     controlsWrap.appendChild(roomWrap);
+    controlsWrap.appendChild(qrPill);
     controlsWrap.appendChild(quickResolvePill);
     controlsWrap.appendChild(resolveAllPill);
     controlsWrap.appendChild(voicePill);
+    controlsWrap.appendChild(cloudPill);
     controlsWrap.appendChild(pill);
 
     const profile = topbar.querySelector(".nurse-profile");
@@ -495,6 +903,7 @@ function setActiveRoom(room) {
     updateRoomSelectorOptions();
     syncActiveRoomToESP32();
     renderRoomOverview();
+    pushCloudState();
 }
 
 function updateTopbarResolveButtons() {
@@ -648,7 +1057,7 @@ function handleESP32Message(data) {
         });
 
         if (updated) {
-            saveData();
+            saveData(true);
             refreshDashboard();
             if (newStatus === "Cancelled") {
                 const reqLabel = cmdId === 8 ? "requests" : (ESP32_CMD_TO_TYPE[cmdId] || "request");
@@ -684,7 +1093,7 @@ function handleESP32Message(data) {
         };
 
         calls.unshift(newCall);
-        saveData();
+        saveData(true);
         refreshDashboard();
 
         speakDashboardAlert(newCall);
@@ -741,9 +1150,16 @@ function renderRoomOverview() {
         <div class="room-card" onclick="setActiveRoom('${room}')"
              title="Click to focus Room ${room}"
              style="cursor:pointer;border:2px solid ${borderColor};background:${bg};border-radius:14px;padding:14px 16px;${selected ? "box-shadow:0 0 0 3px rgba(124,58,237,0.18);" : ""}">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                 <strong style="font-size:18px;">Room ${room}</strong>
-                ${flashing ? `<span style="font-size:11px;font-weight:700;color:#6d28d9;">STATUS CHECK</span>` : (selected ? `<span style="font-size:11px;font-weight:700;color:#6d28d9;">ACTIVE NODE</span>` : "")}
+                <div style="display:flex;align-items:center;gap:6px;">
+                    ${flashing ? `<span style="font-size:11px;font-weight:700;color:#6d28d9;">STATUS CHECK</span>` : (selected ? `<span style="font-size:11px;font-weight:700;color:#6d28d9;">ACTIVE NODE</span>` : "")}
+                    <button type="button" onclick="event.stopPropagation();openQRModal('${room}');"
+                            title="Show QR code for Room ${room}"
+                            style="border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:8px;padding:3px 7px;cursor:pointer;font-size:12px;">
+                        <i class="fa-solid fa-qrcode"></i>
+                    </button>
+                </div>
             </div>
             <div style="font-size:13px;color:#64748b;margin:4px 0 8px;">
                 ${patient ? patient.name : "No patient registered"}
@@ -767,7 +1183,7 @@ function resolveCall(index, silent = false) {
         sendToESP32(call.room, cmdId, 2);
     }
 
-    saveData();
+    saveData(true);
     refreshDashboard();
 
     if (!silent) {
@@ -809,12 +1225,13 @@ function resolveAllPendingCalls() {
         sendToESP32(room, 8, 2);
     });
 
-    saveData();
+    saveData(true);
     refreshDashboard();
     speakStatusConfirmation("All pending requests resolved.", activeEspRoom);
 }
 
 document.addEventListener("keydown", function(e) {
+    if (IS_QR_VIEW) return;
     if (e.altKey && (e.key === "r" || e.key === "R")) {
         e.preventDefault();
         resolveHighestPriorityCall();
@@ -974,7 +1391,7 @@ function showPatientForm() {
     activeEspRoom = roomVal;
     localStorage.setItem("iCareActiveEspRoom", activeEspRoom);
 
-    saveData();
+    saveData(true);
     refreshDashboard();
     syncActiveRoomToESP32();
 
@@ -994,7 +1411,7 @@ function deletePatient(index) {
         return;
     }
     patients.splice(index, 1);
-    saveData();
+    saveData(true);
     refreshDashboard();
     syncActiveRoomToESP32();
 }
@@ -1081,7 +1498,7 @@ function showCallForm() {
         espCmdId: TYPE_TO_ESP32_CMD[requestType]
     };
     calls.unshift(newCall);
-    saveData();
+    saveData(true);
     refreshDashboard();
     speakDashboardAlert(newCall);
     alert("Patient call successfully simulated!");
@@ -1170,7 +1587,7 @@ function handleExcelImport(event) {
                 });
                 importedCount++;
             });
-            saveData();
+            saveData(true);
             refreshDashboard();
             syncActiveRoomToESP32();
             let msg = importedCount + " patient(s) imported successfully.";
@@ -1211,7 +1628,7 @@ function exportExcel() {
 function resetAnalysis() {
     if (!confirm("Reset all request analysis charts and call history?")) return;
     calls = [];
-    saveData();
+    saveData(true);
     refreshDashboard();
 }
 
@@ -1227,7 +1644,15 @@ function refreshDashboard() {
 }
 
 document.addEventListener("DOMContentLoaded", function() {
-    saveData();
+    lastCloudHash = computeStateHash(patients, calls);
+
+    if (IS_QR_VIEW) {
+        renderQRStatusView();
+        startCloudSync();
+        return;
+    }
+
+    saveData(false);
 
     const searchInput = document.getElementById("searchPatient");
     if (searchInput) searchInput.addEventListener("input", displayPatients);
@@ -1237,5 +1662,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
     renderTopbarControls();
     refreshDashboard();
+    startCloudSync();
     connectESP32();
 });
